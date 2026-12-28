@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import datetime
 import errno
+import io
 import locale
 import os
 import sys
+import threading
 import typing as t
 import unicodedata
 
@@ -19,7 +21,7 @@ import pytest
 from ansible.errors import AnsiblePromptNoninteractive
 from ansible.module_utils.datatag import deprecator_from_collection_name
 from ansible.module_utils._internal import _deprecator, _errors, _messages
-from ansible.utils.display import _LIBC, _MAX_INT, Display, get_text_width
+from ansible.utils.display import _LIBC, _MAX_INT, Display, _synchronize_textiowrapper, get_text_width
 from ansible.utils.multiprocessing import context as multiprocessing_context
 from ansible._internal import _display_utils
 
@@ -139,6 +141,19 @@ def test_Display_display_lock(monkeypatch, display_resource):
     monkeypatch.setattr(display, '_lock', lock)
     display.display('foo')
     lock.__enter__.assert_called_once_with()
+
+
+def test_synchronize_textiowrapper_without_fork(monkeypatch):
+    """Windows has no fork and no os.register_at_fork."""
+    monkeypatch.delattr(os, 'register_at_fork')
+    raw = io.BytesIO()
+    tio = io.TextIOWrapper(io.BufferedWriter(raw))
+
+    _synchronize_textiowrapper(tio, threading.RLock())
+    tio.buffer.write(b'hello')
+    tio.buffer.flush()
+
+    assert raw.getvalue() == b'hello'
 
 
 def test_Display_display_lock_fork(monkeypatch, display_resource):

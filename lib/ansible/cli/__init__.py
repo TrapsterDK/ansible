@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import locale
 import os
+import stat
 import sys
 
 # We overload the ``ansible`` adhoc command to provide the functionality for
@@ -32,7 +33,8 @@ def check_blocking_io():
         except Exception:
             continue  # not a real file handle, such as during the import sanity test
 
-        if not os.get_blocking(fd):
+        # On Windows only pipes have a blocking mode; get_blocking fails for anything else.
+        if (os.name != 'nt' or stat.S_ISFIFO(os.fstat(fd).st_mode)) and not os.get_blocking(fd):
             handles.append(getattr(handle, 'name', None) or '#%s' % fd)
 
     if handles:

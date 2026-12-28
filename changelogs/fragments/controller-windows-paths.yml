@@ -1,0 +1,2 @@
+minor_changes:
+  - Remove assumptions about POSIX paths, blocking file handles and ``fork`` from code that runs when the controller starts. Windows remains unsupported as a controller.

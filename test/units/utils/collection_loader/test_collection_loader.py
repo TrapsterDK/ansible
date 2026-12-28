@@ -1,17 +1,20 @@
 from __future__ import annotations
 
 import inspect
+import ntpath
 import os
 import pkgutil
 import pytest
 import re
 import sys
+import types
 import typing as t
 
 from importlib import import_module
 
 from ansible.modules import ping as ping_module
 from ansible.utils.collection_loader import AnsibleCollectionConfig, AnsibleCollectionRef
+from ansible.module_utils._internal._collection_loader import _collection_finder
 from ansible.module_utils._internal._collection_loader._collection_finder import (
     _AnsibleCollectionFinder, _AnsibleCollectionLoader, _AnsibleCollectionNSPkgLoader, _AnsibleCollectionPkgLoader,
     _AnsibleCollectionPkgLoaderBase, _AnsibleCollectionRootPkgLoader, _AnsibleNSTraversable, _AnsiblePathHookFinder,
@@ -578,6 +581,26 @@ def test_default_collection_detection():
     # this one should be hidden by the real testns.testcoll, so should not resolve
     masked_collection_path = os.path.join(os.path.dirname(__file__), 'fixtures/collections_masked/ansible_collections/testns/testcoll')
     assert _get_collection_name_from_path(masked_collection_path) is None
+
+
+def test_get_data_windows_path(monkeypatch):
+    monkeypatch.setattr(_collection_finder, 'os', types.SimpleNamespace(path=ntpath))
+
+    assert _AnsibleCollectionPkgLoaderBase.get_data(MagicMock(), 'C:\\missing\\file.py') is None
+
+    with pytest.raises(ValueError, match='relative resource paths not supported'):
+        _AnsibleCollectionPkgLoaderBase.get_data(MagicMock(), 'missing\\file.py')
+
+
+def test_collection_name_from_windows_path(monkeypatch):
+    root = 'C:\\collections\\ansible_collections\\testns\\testcoll'
+    monkeypatch.setattr(_collection_finder, 'os', types.SimpleNamespace(path=ntpath, sep='\\'))
+    monkeypatch.setattr(_collection_finder, 'import_module', lambda name: types.SimpleNamespace(__file__=root + '\\__init__.py'))
+
+    assert _get_collection_name_from_path(root) == 'testns.testcoll'
+    assert _get_collection_name_from_path(root + '\\plugins\\modules') == 'testns.testcoll'
+    assert _get_collection_name_from_path('D:' + root[2:]) is None
+    assert _get_collection_name_from_path('C:\\collections') is None
 
 
 @pytest.mark.parametrize(

@@ -239,7 +239,8 @@ def _synchronize_textiowrapper(tio: t.TextIO, lock: threading.RLock):
             nonlocal lock
             lock = contextlib.nullcontext()
 
-        os.register_at_fork(after_in_child=disable_lock)
+        if hasattr(os, 'register_at_fork'):  # not on Windows, which has no fork
+            os.register_at_fork(after_in_child=disable_lock)
 
         @wraps(f)
         def locking_wrapper(*args, **kwargs):

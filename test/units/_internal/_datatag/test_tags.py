@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from ansible._internal._datatag._tags import VaultedValue
+import ntpath
+import types
+
+import pytest
+
+from ansible._internal._datatag import _tags
+from ansible._internal._datatag._tags import Origin, VaultedValue
 from ansible.module_utils._internal._datatag import AnsibleTagHelper
 
 
@@ -50,3 +56,12 @@ def test_vaulted_value_propagation_tagged_dst() -> None:
 
     assert vv != vv_dst
     assert AnsibleTagHelper.tags(result) == {vv}
+
+
+def test_origin_windows_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(_tags, 'os', types.SimpleNamespace(path=ntpath))
+
+    assert Origin(path='C:\\play.yml').path == 'C:\\play.yml'
+
+    with pytest.raises(RuntimeError, match='must be an absolute path'):
+        Origin(path='play.yml')

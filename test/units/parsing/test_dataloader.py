@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import collections
+import importlib.util
 import os
 import pathlib
 import tempfile
@@ -33,6 +34,7 @@ from ansible.module_utils.common.text.converters import to_text
 from ansible._internal._datatag._tags import Origin, SourceWasEncrypted, TrustedAsTemplate
 
 from units.mock.vault_helper import TextVaultSecret
+from ansible.parsing import dataloader
 from ansible.parsing.dataloader import DataLoader
 
 from units.mock.path import mock_unfrackpath_noop
@@ -320,3 +322,16 @@ def test_get_text_file_contents_strict(encoding: str | None) -> None:
         assert Origin.is_tagged_on(loaded)
         assert not SourceWasEncrypted.is_tagged_on(loaded)
         assert not TrustedAsTemplate.is_tagged_on(loaded)
+
+
+@pytest.mark.parametrize('sep', ('/', '\\'))
+def test_re_tasks_separator(monkeypatch: pytest.MonkeyPatch, sep: str) -> None:
+    """The pattern is built on import, so load a second copy of the module with the given separator."""
+    monkeypatch.setattr(os.path, 'sep', sep)
+    spec = importlib.util.spec_from_file_location('_dataloader_copy', dataloader.__file__)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    assert module.RE_TASKS.search(sep.join(('roles', 'one', 'tasks')))
+    assert module.RE_TASKS.search(sep.join(('roles', 'one', 'tasks', '')))
+    assert not module.RE_TASKS.search(sep.join(('roles', 'one', 'files')))

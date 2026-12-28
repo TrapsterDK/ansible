@@ -595,7 +595,7 @@ class _AnsibleCollectionPkgLoaderBase:
         # TODO: ensure we're being asked for a path below something we own
         # TODO: try to handle redirects internally?
 
-        if not path[0] == '/':
+        if not os.path.isabs(path):
             # relative to current package, search package paths if possible (this may not be necessary)
             # candidate_paths = [os.path.join(ssp, path) for ssp in self._subpackage_search_paths]
             raise ValueError('relative resource paths not supported')
@@ -1190,7 +1190,7 @@ def _get_collection_name_from_path(path):
     # ensure we compare full paths since pkg path will be abspath
     path = _to_text(os.path.abspath(_to_bytes(path)))
 
-    path_parts = path.split('/')
+    path_parts = path.split(os.sep)
     if path_parts.count('ansible_collections') != 1:
         return None
 
@@ -1211,7 +1211,7 @@ def _get_collection_name_from_path(path):
     # reassemble the original path prefix up the collection name, and it should match what we just imported. If not
     # this is probably a collection root that's not configured.
 
-    original_path_prefix = os.path.join('/', *path_parts[0 : ac_pos + 3])
+    original_path_prefix = os.sep.join(path_parts[0 : ac_pos + 3])
 
     imported_pkg_path = _to_text(os.path.abspath(_to_bytes(imported_pkg_path)))
     if original_path_prefix != imported_pkg_path:

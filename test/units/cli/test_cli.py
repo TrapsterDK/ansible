@@ -17,6 +17,9 @@
 
 from __future__ import annotations
 
+import os
+import stat
+import types
 import unittest
 
 import pytest
@@ -364,3 +367,30 @@ class TestCliSetupVaultSecrets(unittest.TestCase):
         self.assertIsInstance(res, list)
         match = vault.match_secrets(res, ['some_vault_id'])[0][1]
         self.assertEqual(match.bytes, b'prompt1_password')
+
+
+@pytest.mark.parametrize('mode, blocking, raises', (
+    (stat.S_IFREG, OSError, False),
+    (stat.S_IFCHR, OSError, False),
+    (stat.S_IFIFO, True, False),
+    (stat.S_IFIFO, False, True),
+))
+def test_check_blocking_io_windows(monkeypatch, mode, blocking, raises):
+    """Windows has a blocking mode only for pipes."""
+    windows_os = types.SimpleNamespace(
+        name='nt',
+        fstat=lambda fd: os.stat_result((mode,) + (0,) * 9),
+        get_blocking=MagicMock(side_effect=[blocking] * 3),
+    )
+    monkeypatch.setattr(cli, 'os', windows_os)
+
+    for name in ('stdin', 'stdout', 'stderr'):
+        handle = MagicMock()
+        handle.name = f'<{name}>'
+        monkeypatch.setattr(cli.sys, name, handle)
+
+    if raises:
+        with pytest.raises(SystemExit, match='<stdin>, <stdout>, <stderr>'):
+            cli.check_blocking_io()
+    else:
+        cli.check_blocking_io()
