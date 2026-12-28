@@ -145,7 +145,7 @@ def test_Display_display_lock(monkeypatch, display_resource):
 
 def test_synchronize_textiowrapper_without_fork(monkeypatch):
     """Windows has no fork and no os.register_at_fork."""
-    monkeypatch.delattr(os, 'register_at_fork')
+    monkeypatch.delattr(os, 'register_at_fork', raising=False)
     raw = io.BytesIO()
     tio = io.TextIOWrapper(io.BufferedWriter(raw))
 
